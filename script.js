@@ -305,12 +305,12 @@ function updateCurrentNav() {
     link.classList.toggle("is-current", current);
 
     if (current) {
-      link.setAttribute("aria-current", "page");
+      link.setAttribute("aria-current", "location");
     } else {
       link.removeAttribute("aria-current");
     }
   });
-  const currentLink = document.querySelector('.main-nav a[aria-current="page"]');
+  const currentLink = document.querySelector('.main-nav a[aria-current="location"]');
   const pageName = currentLink ? currentLink.textContent.trim() : "홈";
   document.title = pageName + " | Re:hear";
 }
@@ -350,6 +350,61 @@ function getVisiblePlans() {
   });
 }
 
+function createPlanCard(plan) {
+  const card = document.createElement("li");
+  card.className = plan.cancelled
+    ? "plan-card is-cancelled"
+    : "plan-card";
+
+  const top = document.createElement("div");
+  top.className = "plan-card-top";
+  const state = createText(
+    "span", "plan-state",
+    plan.cancelled ? "취소됨" : "저장됨"
+  );
+  top.append(state);
+
+  const date = new Date(plan.createdAt);
+  if (!Number.isNaN(date.getTime())) {
+    const dateText = new Intl.DateTimeFormat("ko-KR", {
+      year: "numeric", month: "long", day: "numeric"
+    }).format(date);
+    const time = createText("time", "plan-date", dateText);
+    time.dateTime = date.toISOString();
+    top.append(time);
+  }
+
+  const icon = createText("span", "plan-card-icon", "↗");
+  icon.setAttribute("aria-hidden", "true");
+  card.append(top, icon);
+  card.append(createText("h3", "plan-title", plan.title));
+  card.append(createText(
+    "p", "plan-meta",
+    plan.duration + "분 연습 · " + qnaText(plan)
+  ));
+
+  const actions = document.createElement("div");
+  actions.className = "plan-actions";
+  const openButton = createText(
+    "button", "button button-secondary", "내용 보기"
+  );
+  openButton.type = "button";
+  openButton.dataset.action = "open";
+  openButton.dataset.id = plan.id;
+
+  const toggleButton = createText(
+    "button", "button button-text",
+    plan.cancelled ? "취소 되돌리기" : "계획 취소하기"
+  );
+  toggleButton.type = "button";
+  toggleButton.dataset.action = "toggle";
+  toggleButton.dataset.id = plan.id;
+
+  actions.append(openButton, toggleButton);
+  card.append(actions);
+  return card;
+}
+
 function renderPlans() {
   const visiblePlans = getVisiblePlans();
 
@@ -381,32 +436,8 @@ function renderPlans() {
   );
 
   visiblePlans.forEach((plan) => {
-    const card = document.createElement("li");
-    card.className = `plan-card${plan.cancelled ? " is-cancelled" : ""}`;
-    const top = document.createElement("div");
-    top.className = "plan-card-top";
-    top.append(createText("span", "plan-state", plan.cancelled ? "취소됨" : "저장됨"));
-    const date = new Date(plan.createdAt);
-    if (!Number.isNaN(date.getTime())) {
-      top.append(createText("time", "plan-date", new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(date)));
-    }
-    card.append(top);
-    card.append(createText("h3", "plan-title", plan.title));
-    card.append(createText("p", "plan-meta", `${plan.duration}분 연습 · ${qnaText(plan)}`));
-    const actions = document.createElement("div");
-    actions.className = "plan-actions";
-    const openButton = createText("button", "button button-secondary", "내용 보기");
-    openButton.type = "button";
-    openButton.dataset.action = "open";
-    openButton.dataset.id = plan.id;
-    const toggleButton = createText("button", "button button-text", plan.cancelled ? "취소 되돌리기" : "계획 취소하기");
-    toggleButton.type = "button";
-    toggleButton.dataset.action = "toggle";
-    toggleButton.dataset.id = plan.id;
-    actions.append(openButton, toggleButton);
-    card.append(actions);
-    planList.append(card);
-  });
+  planList.append(createPlanCard(plan));
+});
 }
 
 filterButtons.forEach((button) => {
@@ -452,6 +483,7 @@ planList.addEventListener("click", (event) => {
     return;
   }
 
+  if (button.dataset.action !== "toggle") return;
   const wasCancelled = plan.cancelled;
   plan.cancelled = !wasCancelled;
   const persisted = savePlans();
