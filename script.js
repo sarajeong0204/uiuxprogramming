@@ -51,6 +51,7 @@ function readPlans() {
 
 let plans = readPlans();
 let currentStep = 1;
+let isSubmitting = false;
 
 function savePlans() {
   try {
@@ -62,6 +63,7 @@ function savePlans() {
 }
 
 function showStep(number) {
+  if (isSubmitting) return;
   currentStep = number;
   steps.forEach((step) => { step.hidden = Number(step.dataset.step) !== number; });
   progressItems.forEach((item, index) => {
@@ -75,6 +77,7 @@ function showStep(number) {
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
   document.querySelector("#planner").scrollIntoView({ block: "start", behavior: "smooth" });
+  if (number <= 3) saveDraft();
 }
 
 function showTitleError(message) {
@@ -132,6 +135,74 @@ function getFormValues() {
   };
 }
 
+const draftKey = "rehear-plan-draft-v1";
+const draftStatus = document.querySelector("#draft-status");
+const draftDiscard = document.querySelector("#draft-discard");
+function getDraftValues() {
+  return { ...getFormValues(), title: titleInput.value, nickname: nicknameInput.value, step: currentStep };
+}
+function hasDraftInput(draft) {
+  return Boolean(draft.title || draft.nickname || draft.duration !== "5" || draft.qna);
+}
+function clearDraft() {
+  try { sessionStorage.removeItem(draftKey); } catch { /* 저장소 사용 불가 */ }
+  draftDiscard.hidden = true;
+  draftStatus.textContent = "";
+}
+function saveDraft() {
+  if (currentStep > 3) return;
+  const draft = getDraftValues();
+  if (!hasDraftInput(draft)) { clearDraft(); return; }
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    const message = "작성 내용을 임시 보관했어요.";
+    if (draftStatus.textContent !== message) draftStatus.textContent = message;
+  } catch {
+    draftStatus.textContent = "작성 내용을 임시 보관하지 못했어요. 새로고침하면 작성 내용이 사라질 수 있어요.";
+  }
+}
+form.addEventListener("input", saveDraft);
+form.addEventListener("change", saveDraft);
+function readDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey));
+    return draft && typeof draft.title === "string" ? draft : null;
+  } catch { return null; }
+}
+function restoreDraft() {
+  const draft = readDraft();
+  if (!draft || !hasDraftInput(draft)) return;
+  titleInput.value = draft.title.slice(0, 60);
+  nicknameInput.value = String(draft.nickname || "").slice(0, 10);
+  updateTitleExperience();
+  nicknameCount.textContent = nicknameInput.value.length + " / 10자";
+  form.elements.namedItem("duration").value = ["3", "5", "10"].includes(draft.duration) ? draft.duration : "5";
+  qnaOption.checked = draft.qna === true;
+  form.elements.namedItem("qna-count").value = ["1", "2", "3"].includes(draft.qnaCount) ? draft.qnaCount : "2";
+  syncQnaFields();
+  const validStep = Number.isInteger(draft.step) && draft.step >= 1 && draft.step <= 3;
+  const step = validStep && titleInput.value.trim().length >= 2 ? draft.step : 1;
+  if (step === 3) updateSummary();
+  showStep(step);
+  draftStatus.textContent = `작성 내용을 불러왔어요. ${step}단계부터 이어서 작성하세요.`;
+  draftDiscard.hidden = false;
+}
+draftDiscard.addEventListener("click", () => {
+  if (isSubmitting) return;
+  clearDraft();
+  form.reset();
+  syncQnaFields();
+  titleError.textContent = "";
+  titleInput.removeAttribute("aria-invalid");
+  titleField.classList.remove("is-valid", "has-error");
+  updateTitleExperience();
+  nicknameCount.textContent = "0 / 10자";
+  setSubmitState(false, "");
+  showStep(1);
+  draftStatus.textContent = "처음부터 입력할 수 있어요.";
+  titleInput.focus();
+});
+
 function qnaText(plan) {
   return plan.qna ? `질문 ${plan.qnaCount}개 포함` : "포함 안 함";
 }
@@ -171,6 +242,7 @@ syncQnaFields();
 
 document.querySelector("#info-next").addEventListener("click", () => {
   if (validateTitle()) showStep(2);
+  else titleInput.focus();
 });
 document.querySelector("#option-prev").addEventListener("click", () => showStep(1));
 document.querySelector("#option-next").addEventListener("click", () => {
@@ -181,7 +253,11 @@ document.querySelector("#edit-info").addEventListener("click", () => showStep(1)
 document.querySelector("#edit-options").addEventListener("click", () => showStep(2));
 
 function setSubmitState(loading, message) {
+  isSubmitting = loading;
   form.setAttribute("aria-busy", String(loading));
+  draftDiscard.disabled = loading;
+  document.querySelector("#edit-info").disabled = loading;
+  document.querySelector("#edit-options").disabled = loading;
   saveButton.disabled = loading;
   saveButton.textContent = loading ? "저장하는 중…" : "계획 저장하기 →";
   submitStatus.textContent = message;
@@ -207,6 +283,7 @@ async function persistPlan(plan) {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (isSubmitting) return;
 
   if (currentStep === 1) {
     document.querySelector("#info-next").click();
@@ -241,6 +318,13 @@ form.addEventListener("submit", async (event) => {
 
   try {
     await persistPlan(plan);
+    clearDraft();
+    currentFilter = "active";
+    filterButtons.forEach((button) => {
+      const selected = button.dataset.filter === "active";
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
     renderPlans();
     archiveStatus.textContent = `‘${plan.title}’ 계획을 저장했습니다.`;
     document.querySelector("#complete-message").textContent =
@@ -255,22 +339,9 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-  const plan = {
-    id: typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-    ...getFormValues(),
-    cancelled: false,
-    createdAt: new Date().toISOString()
-  };
-  plans.unshift(plan);
-  const persisted = savePlans();
-  renderPlans();
-  archiveStatus.textContent = persisted
-    ? `‘${plan.title}’ 계획을 저장했습니다. 아래 목록에서 다시 열 수 있습니다.`
-    : "계획을 현재 화면에 저장했습니다. 브라우저 저장 공간을 사용할 수 없어 새로고침하면 사라질 수 있습니다.";
-  document.querySelector("#complete-message").textContent = `‘${plan.title}’ 계획을 내 계획에서 다시 열어볼 수 있습니다.`;
-  showStep(4);
-
-document.querySelector("#restart-button").addEventListener("click", () => {
+function restartPlan() {
+  if (isSubmitting) return;
+  clearDraft();
   form.reset();
   syncQnaFields();
 
@@ -285,6 +356,10 @@ document.querySelector("#restart-button").addEventListener("click", () => {
 
   showStep(1);
   titleInput.focus();
+}
+document.querySelector("#restart-button").addEventListener("click", restartPlan);
+document.querySelectorAll('a[href="#planner"]').forEach(link => {
+  link.addEventListener("click", () => { if (currentStep === 4) restartPlan(); });
 });
 
 function createText(tag, className, content) {
@@ -509,3 +584,5 @@ themeButton.addEventListener("click", () => {
 });
 
 renderPlans();
+
+restoreDraft();
