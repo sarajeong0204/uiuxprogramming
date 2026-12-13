@@ -2,9 +2,9 @@
 
 ## 1. 제출 주소
 - 서비스 이름: Re:hear — 발표 훈련 계획 서비스
-- 최종 배포 주소: [배포 후 입력]
-- GitHub 저장소 주소: [업로드 후 입력]
-- 14주차 개선 기록: [14week.md](14week.md) (GitHub 업로드 후 해당 파일 주소 제출)
+- 최종 배포 주소: (https://sarajeong0204.github.io/uiuxprogramming/)
+- GitHub 저장소 주소: https://github.com/sarajeong0204/uiuxprogramming
+- 14주차 개선 기록: [14week.md]
 
 ## 2. 서비스 소개와 이용 방법
 - 대표 사용자: 수업 발표, 프로젝트 발표 등을 앞두고 체계적으로 연습하려는 학생 및 발표 준비자.
@@ -30,6 +30,5 @@
 
 ## 5. 함께 낼 자료
 - 최종 점검표: [final-checklist.md](final-checklist.md)
-- 대표 화면 또는 시연: [캡처 안내](evidence/README.md) (실제 이미지 또는 영상 링크 추가 필요)
 - 이미지·아이콘 등 사용 자료 출처: [sources.md](sources.md)
 - 실행 코드: [index.html](index.html), [style.css](style.css), [script.js](script.js)
