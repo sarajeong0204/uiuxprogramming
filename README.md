@@ -100,5 +100,4 @@
 - [최종 점검표](final-checklist.md)
 - [14주차 개선 기록](14week.md)
 - [이미지 및 사용 자료 출처](sources.md)
-- [수정 전후 및 대표 화면 캡처 안내](evidence/README.md)
 
